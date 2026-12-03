@@ -118,7 +118,61 @@ export default function PackVariantsEditor({
   totalStockHint = 0,
 }: Props) {
   const [bulkLabels, setBulkLabels] = useState("");
+  const [globalColor, setGlobalColor] = useState("");
   const [customColorByRow, setCustomColorByRow] = useState<Record<number, string>>({});
+  const [viewMode, setViewMode] = useState<"matrix" | "rows">("matrix");
+
+  const allMatrixColors: string[] = [];
+  const seenMatrixColors = new Set<string>();
+  for (const row of variants) {
+    for (const c of row.colors) {
+      const val = c.value.trim();
+      if (!val) continue;
+      const key = val.toLowerCase();
+      if (seenMatrixColors.has(key)) continue;
+      seenMatrixColors.add(key);
+      allMatrixColors.push(val);
+    }
+  }
+
+  const addColorToAllSizes = (value: string) => {
+    const next = value.trim();
+    if (!next || !variants.length) return;
+    const key = next.toLowerCase();
+    onChange(
+      variants.map((row) => {
+        if (row.colors.some((c) => c.value.trim().toLowerCase() === key)) return row;
+        const colors = [...row.colors, { value: next, stock: "0" }];
+        return { ...row, colors, stock: String(colorStockSum(colors)) };
+      })
+    );
+  };
+
+  const removeColorFromAllSizes = (value: string) => {
+    const key = value.trim().toLowerCase();
+    onChange(
+      variants.map((row) => {
+        const colors = row.colors.filter((c) => c.value.trim().toLowerCase() !== key);
+        return { ...row, colors, stock: String(colorStockSum(colors)) };
+      })
+    );
+  };
+
+  const setMatrixCellStock = (rowIndex: number, colorValue: string, stock: string) => {
+    const key = colorValue.trim().toLowerCase();
+    onChange(
+      variants.map((row, i) => {
+        if (i !== rowIndex) return row;
+        const exists = row.colors.some((c) => c.value.trim().toLowerCase() === key);
+        const colors = exists
+          ? row.colors.map((c) =>
+              c.value.trim().toLowerCase() === key ? { ...c, stock } : c
+            )
+          : [...row.colors, { value: colorValue, stock }];
+        return { ...row, colors, stock: String(colorStockSum(colors)) };
+      })
+    );
+  };
 
   const updateRow = (index: number, patch: Partial<PackVariantDraft>) => {
     onChange(
@@ -145,12 +199,14 @@ export default function PackVariantsEditor({
     let added = 0;
     for (const label of labels) {
       if (next.some((v) => v.label.trim().toLowerCase() === label.toLowerCase())) continue;
+      const existingColors = allMatrixColors.map((value) => ({ value, stock: "0" }));
       next.push(
         emptyRow({
           id: slugifyPack(label) || `opt-${next.length + 1}`,
           label,
           price,
-          stock,
+          stock: existingColors.length ? "0" : stock,
+          colors: existingColors,
         })
       );
       added += 1;
@@ -283,6 +339,210 @@ export default function PackVariantsEditor({
       </div>
 
       {variants.length > 0 ? (
+        <div className="space-y-3">
+          <div className="rounded-lg border border-neutral-200 bg-white p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-medium text-neutral-700">Colors across all sizes</p>
+                <p className="mt-0.5 text-[11px] text-neutral-500">
+                  Add colors once here, then enter stock per size in the grid below.
+                </p>
+              </div>
+              <div className="inline-flex rounded-lg border border-neutral-200 bg-neutral-50 p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("matrix")}
+                  className={`rounded-md px-2.5 py-1 font-medium ${
+                    viewMode === "matrix"
+                      ? "bg-white text-[#4B0A6B] shadow-sm"
+                      : "text-neutral-600"
+                  }`}
+                >
+                  Grid view
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("rows")}
+                  className={`rounded-md px-2.5 py-1 font-medium ${
+                    viewMode === "rows"
+                      ? "bg-white text-[#4B0A6B] shadow-sm"
+                      : "text-neutral-600"
+                  }`}
+                >
+                  Detailed rows
+                </button>
+              </div>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {COLOR_PRESETS.map((p) => (
+                <button
+                  key={p.value}
+                  type="button"
+                  onClick={() => addColorToAllSizes(p.label)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-2.5 py-1 text-[11px] font-medium hover:border-[#4B0A6B]"
+                >
+                  <span
+                    className="h-3 w-3 rounded-full border border-neutral-300"
+                    style={{ backgroundColor: p.value }}
+                  />
+                  + {p.label}
+                </button>
+              ))}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <input
+                value={globalColor}
+                onChange={(e) => setGlobalColor(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  e.preventDefault();
+                  addColorToAllSizes(globalColor);
+                  setGlobalColor("");
+                }}
+                placeholder="Custom color (e.g. Nude, Wine, #4B0A6B)"
+                className="min-w-[10rem] flex-1 rounded-lg border border-neutral-300 px-2.5 py-1.5 text-xs outline-none focus:border-[#4B0A6B]"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  addColorToAllSizes(globalColor);
+                  setGlobalColor("");
+                }}
+                className="rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-neutral-50"
+              >
+                Add color
+              </button>
+            </div>
+          </div>
+
+          {viewMode === "matrix" ? (
+            <div className="overflow-x-auto rounded-lg border border-neutral-200 bg-white">
+              <table className="min-w-full text-left text-xs">
+                <thead className="border-b border-neutral-200 bg-neutral-50 text-neutral-600">
+                  <tr>
+                    <th className="px-3 py-2.5 font-semibold">Size / Option</th>
+                    <th className="px-3 py-2.5 font-semibold">Price (NGN)</th>
+                    <th className="px-3 py-2.5 font-semibold">Max / order</th>
+                    {allMatrixColors.length > 0 ? (
+                      allMatrixColors.map((col) => (
+                        <th key={col} className="px-3 py-2.5 font-semibold">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className="h-3 w-3 shrink-0 rounded-full border border-neutral-300"
+                              style={{
+                                backgroundColor: col.startsWith("#")
+                                  ? col
+                                  : COLOR_PRESETS.find(
+                                      (p) => p.label.toLowerCase() === col.toLowerCase()
+                                    )?.value ?? "#e5e5e5",
+                              }}
+                            />
+                            <span>{colorDisplayName(col)}</span>
+                            <button
+                              type="button"
+                              onClick={() => removeColorFromAllSizes(col)}
+                              aria-label={`Remove ${colorDisplayName(col)}`}
+                              className="ml-0.5 text-neutral-400 hover:text-red-600"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        </th>
+                      ))
+                    ) : (
+                      <th className="px-3 py-2.5 font-semibold">Stock</th>
+                    )}
+                    <th className="px-3 py-2.5 font-semibold">Total</th>
+                    <th className="px-2 py-2.5" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-100">
+                  {variants.map((row, index) => {
+                    const hasColors = allMatrixColors.length > 0;
+                    const rowTotal = hasColors
+                      ? colorStockSum(row.colors)
+                      : Number.parseInt(row.stock || "0", 10) || 0;
+                    return (
+                      <tr key={`${row.id}-${index}`}>
+                        <td className="px-3 py-2">
+                          <input
+                            value={row.label}
+                            onChange={(e) => updateRow(index, { label: e.target.value })}
+                            placeholder="e.g. 39"
+                            className="w-24 rounded-md border border-neutral-300 px-2 py-1.5 text-xs font-medium outline-none focus:border-[#4B0A6B]"
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={row.price}
+                            onChange={(e) => updateRow(index, { price: e.target.value })}
+                            className="w-24 rounded-md border border-neutral-300 px-2 py-1.5 text-xs outline-none focus:border-[#4B0A6B]"
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            value={row.maxPerOrder}
+                            onChange={(e) => updateRow(index, { maxPerOrder: e.target.value })}
+                            placeholder="-"
+                            className="w-16 rounded-md border border-neutral-300 px-2 py-1.5 text-xs outline-none focus:border-[#4B0A6B]"
+                          />
+                        </td>
+                        {hasColors ? (
+                          allMatrixColors.map((col) => {
+                            const hit = row.colors.find(
+                              (c) => c.value.trim().toLowerCase() === col.toLowerCase()
+                            );
+                            return (
+                              <td key={col} className="px-3 py-2">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="1"
+                                  value={hit?.stock ?? "0"}
+                                  onChange={(e) =>
+                                    setMatrixCellStock(index, col, e.target.value)
+                                  }
+                                  className="w-16 rounded-md border border-neutral-300 px-2 py-1.5 text-xs outline-none focus:border-[#4B0A6B]"
+                                  aria-label={`${row.label} ${colorDisplayName(col)} stock`}
+                                />
+                              </td>
+                            );
+                          })
+                        ) : (
+                          <td className="px-3 py-2">
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              value={row.stock}
+                              onChange={(e) => updateRow(index, { stock: e.target.value })}
+                              className="w-20 rounded-md border border-neutral-300 px-2 py-1.5 text-xs outline-none focus:border-[#4B0A6B]"
+                            />
+                          </td>
+                        )}
+                        <td className="px-3 py-2 font-semibold text-neutral-700">{rowTotal}</td>
+                        <td className="px-2 py-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() => removeRow(index)}
+                            className="rounded px-2 py-1 text-[11px] font-medium text-red-600 hover:bg-red-50"
+                          >
+                            Remove
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
         <ul className="space-y-3">
           <p className="text-xs font-medium text-neutral-600">
             Options ({variants.length}). Set colors and stock for each size.
@@ -290,11 +550,25 @@ export default function PackVariantsEditor({
           {variants.map((row, index) => {
             const hasColors = row.colors.length > 0;
             const totalFromColors = colorStockSum(row.colors);
+            const normalizedLabel = row.label.trim().toLowerCase();
+            const isDuplicateLabel =
+              Boolean(normalizedLabel) &&
+              variants.some(
+                (other, otherIdx) =>
+                  otherIdx !== index &&
+                  other.label.trim().toLowerCase() === normalizedLabel
+              );
             return (
               <li
                 key={`${row.id}-${index}`}
                 className="space-y-3 rounded-lg border border-neutral-200 bg-white p-3"
               >
+                {isDuplicateLabel ? (
+                  <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
+                    Duplicate size &ldquo;{row.label.trim()}&rdquo;. Add all colors for a size inside
+                    one row instead. Duplicates will be merged automatically when you save.
+                  </p>
+                ) : null}
                 <div className="grid gap-2 sm:grid-cols-[1.2fr_0.9fr_0.7fr_0.9fr_auto]">
                   <label className="block text-xs font-medium text-neutral-600">
                     Label
@@ -456,6 +730,8 @@ export default function PackVariantsEditor({
             );
           })}
         </ul>
+          )}
+        </div>
       ) : (
         <p className="rounded-lg border border-dashed border-neutral-300 bg-white px-3 py-4 text-center text-xs text-neutral-500">
           No options yet. Add labels above, use a preset, or click Add option.
@@ -466,9 +742,23 @@ export default function PackVariantsEditor({
 }
 
 export function draftsToVariants(drafts: PackVariantDraft[]) {
-  return drafts
+  const merged = new Map<
+    string,
+    {
+      id: string;
+      label: string;
+      price: number;
+      stock: number;
+      maxPerOrder?: number;
+      colors: { color: string; stock: number }[];
+    }
+  >();
+
+  drafts
     .filter((d) => d.label.trim() && Number.isFinite(Number(d.price)) && Number(d.price) >= 0)
-    .map((d, index) => {
+    .forEach((d, index) => {
+      const label = d.label.trim();
+      const labelKey = label.toLowerCase();
       const maxRaw = d.maxPerOrder.trim();
       const maxParsed = maxRaw ? Number.parseInt(maxRaw, 10) : undefined;
       const colors = (d.colors || [])
@@ -485,19 +775,49 @@ export function draftsToVariants(drafts: PackVariantDraft[]) {
         seen.add(key);
         unique.push(c);
       }
-      const stockFromColors = unique.reduce((sum, c) => sum + c.stock, 0);
-      return {
-        id: d.id.trim() || slugifyPack(d.label) || `opt-${index + 1}`,
-        label: d.label.trim(),
-        price: Math.max(0, Number(d.price) || 0),
-        stock:
-          unique.length > 0
-            ? stockFromColors
-            : Math.max(0, Number.parseInt(d.stock || "0", 10) || 0),
-        ...(maxParsed && maxParsed > 0 ? { maxPerOrder: maxParsed } : {}),
-        ...(unique.length ? { colors: unique } : {}),
-      };
+
+      const existing = merged.get(labelKey);
+      if (!existing) {
+        const stockFromColors = unique.reduce((sum, c) => sum + c.stock, 0);
+        merged.set(labelKey, {
+          id: d.id.trim() || slugifyPack(label) || `opt-${index + 1}`,
+          label,
+          price: Math.max(0, Number(d.price) || 0),
+          stock:
+            unique.length > 0
+              ? stockFromColors
+              : Math.max(0, Number.parseInt(d.stock || "0", 10) || 0),
+          ...(maxParsed && maxParsed > 0 ? { maxPerOrder: maxParsed } : {}),
+          colors: unique,
+        });
+      } else {
+        for (const c of unique) {
+          const hit = existing.colors.find(
+            (x) => x.color.toLowerCase() === c.color.toLowerCase()
+          );
+          if (hit) hit.stock += c.stock;
+          else existing.colors.push({ ...c });
+        }
+        if (maxParsed && maxParsed > 0) {
+          existing.maxPerOrder = Math.max(existing.maxPerOrder ?? 0, maxParsed);
+        }
+        existing.stock =
+          existing.colors.length > 0
+            ? existing.colors.reduce((sum, c) => sum + c.stock, 0)
+            : existing.stock + Math.max(0, Number.parseInt(d.stock || "0", 10) || 0);
+      }
     });
+
+  return [...merged.values()].map((entry) => ({
+    id: entry.id,
+    label: entry.label,
+    price: entry.price,
+    stock: entry.stock,
+    ...(entry.maxPerOrder && entry.maxPerOrder > 0
+      ? { maxPerOrder: entry.maxPerOrder }
+      : {}),
+    ...(entry.colors.length ? { colors: entry.colors } : {}),
+  }));
 }
 
 type VariantColorInput = string | { color?: string; stock?: number };
@@ -521,7 +841,11 @@ export function variantsToDrafts(
   const fallback = Array.isArray(legacyColors)
     ? legacyColors.map((c) => c.trim()).filter(Boolean)
     : [];
-  return variants.map((v) => {
+  const merged = new Map<string, PackVariantDraft>();
+  for (const v of variants) {
+    const label = v.label.trim();
+    if (!label) continue;
+    const key = label.toLowerCase();
     const own: PackColorDraft[] = [];
     if (Array.isArray(v.colors)) {
       for (const raw of v.colors) {
@@ -543,17 +867,46 @@ export function variantsToDrafts(
       own.length > 0
         ? own
         : fallback.map((value) => ({ value, stock: "0" }));
-    const stock =
-      colors.length > 0 ? String(colorStockSum(colors)) : String(v.stock ?? 0);
-    return {
-      id: v.id,
-      label: v.label,
-      price: String(v.price),
-      stock,
-      maxPerOrder: v.maxPerOrder && v.maxPerOrder > 0 ? String(v.maxPerOrder) : "",
-      colors,
-    };
-  });
+
+    const existing = merged.get(key);
+    if (!existing) {
+      const stock =
+        colors.length > 0 ? String(colorStockSum(colors)) : String(v.stock ?? 0);
+      merged.set(key, {
+        id: v.id,
+        label,
+        price: String(v.price),
+        stock,
+        maxPerOrder: v.maxPerOrder && v.maxPerOrder > 0 ? String(v.maxPerOrder) : "",
+        colors,
+      });
+    } else {
+      for (const c of colors) {
+        const hit = existing.colors.find(
+          (x) => x.value.trim().toLowerCase() === c.value.trim().toLowerCase()
+        );
+        if (hit) {
+          hit.stock = String(
+            (Number.parseInt(hit.stock || "0", 10) || 0) +
+              (Number.parseInt(c.stock || "0", 10) || 0)
+          );
+        } else {
+          existing.colors.push({ ...c });
+        }
+      }
+      if (v.maxPerOrder && v.maxPerOrder > 0) {
+        const cur = Number.parseInt(existing.maxPerOrder || "0", 10) || 0;
+        existing.maxPerOrder = String(Math.max(cur, v.maxPerOrder));
+      }
+      existing.stock =
+        existing.colors.length > 0
+          ? String(colorStockSum(existing.colors))
+          : String(
+              (Number.parseInt(existing.stock || "0", 10) || 0) + (v.stock ?? 0)
+            );
+    }
+  }
+  return [...merged.values()];
 }
 
 /** Seed option rows from a "Sizes: 40, 41" subtitle when variants were never saved. */

@@ -173,7 +173,7 @@ export default function ProductEditPage() {
         // With sizes, colors live on each option (backend flattens for cards).
         colors: packVariants.length ? [] : colors,
         subtitle: subtitle.trim() || null,
-        brand: brand.trim() || null,
+        brand: brand.trim(),
         badge: badge.trim() || null,
         isFeatured,
         isNewArrival,

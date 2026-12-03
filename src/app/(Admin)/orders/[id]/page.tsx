@@ -90,6 +90,7 @@ export default function OrderDetailsPage() {
   const customerName =
     ship?.fullName ||
     [ship?.firstName, ship?.lastName].filter(Boolean).join(" ").trim() ||
+    order.customerName ||
     "-";
   const addressLine = [ship?.address, ship?.city, ship?.state, ship?.country]
     .filter(Boolean)
@@ -266,12 +267,20 @@ export default function OrderDetailsPage() {
           {order.receiptUrl ? (
             <div className="space-y-4">
               <div className="relative mx-auto min-h-[320px] w-full overflow-hidden rounded-xl border border-neutral-200 bg-neutral-50">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={order.receiptUrl}
-                  alt="Payment receipt"
-                  className="mx-auto max-h-[70vh] w-auto max-w-full object-contain"
-                />
+                {/\.pdf(\?|$)/i.test(order.receiptUrl) || order.receiptUrl.includes("/raw/upload/") ? (
+                  <iframe
+                    src={order.receiptUrl}
+                    title="Payment receipt"
+                    className="h-[70vh] w-full border-0"
+                  />
+                ) : (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={order.receiptUrl}
+                    alt="Payment receipt"
+                    className="mx-auto max-h-[70vh] w-auto max-w-full object-contain"
+                  />
+                )}
               </div>
               <p className="text-xs text-neutral-500">
                 Shown inside admin. Open in a new tab only if you need to download.

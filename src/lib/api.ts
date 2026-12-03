@@ -276,6 +276,7 @@ export async function apiUpdateSettings(
 export type AdminOrder = {
   id: string;
   email: string;
+  customerName?: string;
   items: {
     name: string;
     image: string;

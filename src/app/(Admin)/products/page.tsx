@@ -161,7 +161,7 @@ export default function ProductsPage() {
 
         <div className="mt-5 rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
           <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
-            <SearchInput value={q} onChange={setQ} placeholder="Search name, slug, category..." />
+            <SearchInput value={q} onChange={setQ} placeholder="Search name, ID, slug, category..." />
             <div className="flex flex-wrap gap-2">
               <div className="inline-flex rounded-xl border border-neutral-200 bg-neutral-50 p-1">
                 {(

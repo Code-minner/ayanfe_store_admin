@@ -91,16 +91,25 @@ export default function OrdersPage() {
     void load();
   }, [token, tab, canLoadStats]);
 
-  const rows = useMemo(
-    () =>
-      orders.filter(
-        (o) =>
-          o.id.toLowerCase().includes(q.toLowerCase()) ||
-          o.email.toLowerCase().includes(q.toLowerCase()) ||
-          o.items.some((i) => i.name.toLowerCase().includes(q.toLowerCase()))
-      ),
-    [orders, q]
-  );
+  const customerNameFor = (o: AdminOrder) => {
+    const fromShipping =
+      o.shipping?.fullName?.trim() ||
+      [o.shipping?.firstName, o.shipping?.lastName].filter(Boolean).join(" ").trim();
+    return fromShipping || o.customerName?.trim() || o.email;
+  };
+
+  const rows = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    if (!needle) return orders;
+    return orders.filter(
+      (o) =>
+        o.id.toLowerCase().includes(needle) ||
+        (o.invoiceNumber || "").toLowerCase().includes(needle) ||
+        customerNameFor(o).toLowerCase().includes(needle) ||
+        o.email.toLowerCase().includes(needle) ||
+        o.items.some((i) => i.name.toLowerCase().includes(needle))
+    );
+  }, [orders, q]);
 
   const stats = {
     all: summary?.ordersTotal ?? orders.length,
@@ -302,7 +311,9 @@ export default function OrdersPage() {
                           </div>
                         </td>
                         <td className="px-3 py-3 text-neutral-600">{formatDate(o.createdAt)}</td>
-                        <td className="px-3 py-3 text-neutral-600">{o.email}</td>
+                        <td className="px-3 py-3 font-medium text-neutral-900">
+                          {customerNameFor(o)}
+                        </td>
                         <td className="px-3 py-3 text-neutral-600">
                           {deliveryLabel(o.shipping?.method)}
                         </td>

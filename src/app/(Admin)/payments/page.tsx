@@ -295,10 +295,12 @@ export default function PaymentsPage() {
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-3">
                         <span className="grid h-9 w-9 place-items-center rounded-full bg-[#F3E6F6] text-sm font-semibold text-[#4B0A6B]">
-                          {(o.shipping?.fullName || o.email)[0]?.toUpperCase()}
+                          {(o.shipping?.fullName || o.customerName || o.email)[0]?.toUpperCase()}
                         </span>
                         <div>
-                          <p className="font-medium">{o.shipping?.fullName || "Customer"}</p>
+                          <p className="font-medium">
+                            {o.shipping?.fullName || o.customerName || "Customer"}
+                          </p>
                           <p className="text-xs text-neutral-500">{o.email}</p>
                         </div>
                       </div>
@@ -414,12 +416,20 @@ export default function PaymentsPage() {
               {detail.receiptUrl ? (
                 <div className="mt-3 space-y-2">
                   <div className="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-50">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={detail.receiptUrl}
-                      alt="Receipt"
-                      className="mx-auto max-h-[50vh] w-auto max-w-full object-contain"
-                    />
+                    {/\.pdf(\?|$)/i.test(detail.receiptUrl) || detail.receiptUrl.includes("/raw/upload/") ? (
+                      <iframe
+                        src={detail.receiptUrl}
+                        title="Payment receipt"
+                        className="h-[50vh] w-full border-0"
+                      />
+                    ) : (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={detail.receiptUrl}
+                        alt="Receipt"
+                        className="mx-auto max-h-[50vh] w-auto max-w-full object-contain"
+                      />
+                    )}
                   </div>
                   <a
                     href={detail.receiptUrl}
