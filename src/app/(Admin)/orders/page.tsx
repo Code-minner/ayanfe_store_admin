@@ -21,24 +21,16 @@ const TABS = [
   { key: "cancelled", label: "Cancelled" },
 ];
 
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
+function toDateInputValue(d: Date) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
 
-function monthRangeIso(year: number, fromMonth: number, toMonth: number) {
-  const from = new Date(Date.UTC(year, fromMonth, 1));
-  const to = new Date(Date.UTC(year, toMonth + 1, 0, 23, 59, 59, 999));
+function dateRangeIso(fromDate: string, toDate: string) {
+  const from = new Date(`${fromDate}T00:00:00.000Z`);
+  const to = new Date(`${toDate}T23:59:59.999Z`);
   return { from: from.toISOString(), to: to.toISOString() };
 }
 
@@ -51,9 +43,11 @@ export default function OrdersPage() {
   const [summary, setSummary] = useState<AdminStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [printYear, setPrintYear] = useState(new Date().getFullYear());
-  const [fromMonth, setFromMonth] = useState(2); // March
-  const [toMonth, setToMonth] = useState(9); // October
+  const [fromDate, setFromDate] = useState(() => {
+    const now = new Date();
+    return toDateInputValue(new Date(now.getFullYear(), now.getMonth(), 1));
+  });
+  const [toDate, setToDate] = useState(() => toDateInputValue(new Date()));
   const [printType, setPrintType] = useState<"invoice" | "waybill">("invoice");
   const [printMethod, setPrintMethod] = useState<
     "all" | "local_pickup" | "waybill" | "stockpile" | "lagos_delivery"
@@ -61,6 +55,7 @@ export default function OrdersPage() {
   const [printing, setPrinting] = useState(false);
   const [previewHtml, setPreviewHtml] = useState("");
   const [previewTitle, setPreviewTitle] = useState("Print preview");
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 
   const deliveryLabel = (method?: string) => {
     if (method === "local_pickup") return "Local pickup";
@@ -126,16 +121,66 @@ export default function OrdersPage() {
       orders.filter((o) => ["cancelled", "failed"].includes(o.status)).length,
   };
 
+  const allVisibleSelected =
+    rows.length > 0 && rows.every((o) => selectedIds.has(o.id));
+
+  const toggleSelectAll = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        rows.forEach((o) => next.delete(o.id));
+      } else {
+        rows.forEach((o) => next.add(o.id));
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const printSelectedDocs = async (type: "invoice" | "waybill") => {
+    if (!token || selectedIds.size === 0) return;
+    setPrinting(true);
+    setError("");
+    try {
+      const html = await apiFetchPrintOrders(token, {
+        type,
+        ids: Array.from(selectedIds),
+      });
+      setPreviewTitle(
+        type === "waybill"
+          ? `Waybills (${selectedIds.size} selected)`
+          : `Invoices (${selectedIds.size} selected)`
+      );
+      setPreviewHtml(html);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not open print view");
+    } finally {
+      setPrinting(false);
+    }
+  };
+
   const printDocs = async () => {
     if (!token) return;
-    if (fromMonth > toMonth) {
-      setError("Start month must be before end month");
+    if (!fromDate || !toDate) {
+      setError("Please select both a start date and an end date");
+      return;
+    }
+    if (fromDate > toDate) {
+      setError("Start date must be before or equal to end date");
       return;
     }
     setPrinting(true);
     setError("");
     try {
-      const range = monthRangeIso(printYear, fromMonth, toMonth);
+      const range = dateRangeIso(fromDate, toDate);
       const method =
         printType === "waybill" && printMethod === "all" ? "waybill" : printMethod;
       const html = await apiFetchPrintOrders(token, {
@@ -198,41 +243,22 @@ export default function OrdersPage() {
               </select>
             </label>
             <label className="text-xs font-medium text-neutral-600">
-              Year
+              From
               <input
-                type="number"
-                value={printYear}
-                onChange={(e) => setPrintYear(Number(e.target.value) || printYear)}
-                className="mt-1 block w-24 rounded-lg border border-neutral-300 px-2 py-1.5 text-sm"
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                className="mt-1 block rounded-lg border border-neutral-300 px-2.5 py-1.5 text-sm"
               />
             </label>
             <label className="text-xs font-medium text-neutral-600">
-              From
-              <select
-                value={fromMonth}
-                onChange={(e) => setFromMonth(Number(e.target.value))}
-                className="mt-1 block rounded-lg border border-neutral-300 px-2 py-1.5 text-sm"
-              >
-                {MONTHS.map((m, i) => (
-                  <option key={m} value={i}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-xs font-medium text-neutral-600">
               To
-              <select
-                value={toMonth}
-                onChange={(e) => setToMonth(Number(e.target.value))}
-                className="mt-1 block rounded-lg border border-neutral-300 px-2 py-1.5 text-sm"
-              >
-                {MONTHS.map((m, i) => (
-                  <option key={m} value={i}>
-                    {m}
-                  </option>
-                ))}
-              </select>
+              <input
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                className="mt-1 block rounded-lg border border-neutral-300 px-2.5 py-1.5 text-sm"
+              />
             </label>
             <button
               type="button"
@@ -273,7 +299,31 @@ export default function OrdersPage() {
           </div>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             <SearchInput value={q} onChange={setQ} />
-            <button type="button" className="rounded-xl border border-neutral-200 px-4 py-2.5 text-sm font-medium">Filters</button>
+            <div className="flex flex-wrap items-center gap-2">
+              {selectedIds.size > 0 && (
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#4B0A6B]/20 bg-[#F3E6F6]/60 px-3 py-1.5 text-xs">
+                  <span className="font-semibold text-[#4B0A6B]">
+                    {selectedIds.size} selected
+                  </span>
+                  <button
+                    type="button"
+                    disabled={printing}
+                    onClick={() => void printSelectedDocs("invoice")}
+                    className="rounded-lg bg-[#4B0A6B] px-3 py-1.5 font-semibold text-white hover:bg-[#3a0854] disabled:opacity-50"
+                  >
+                    {printing ? "Loading..." : "Download invoices"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds(new Set())}
+                    className="rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 font-medium text-neutral-700 hover:bg-neutral-50"
+                  >
+                    Clear
+                  </button>
+                </div>
+              )}
+              <button type="button" className="rounded-xl border border-neutral-200 px-4 py-2.5 text-sm font-medium">Filters</button>
+            </div>
           </div>
           {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
           {loading ? (
@@ -281,10 +331,19 @@ export default function OrdersPage() {
           ) : rows.length === 0 ? (
             <p className="mt-8 text-sm text-neutral-500">No orders yet.</p>
           ) : (
-            <div className="mt-5 overflow-x-auto">
+            <div className="mt-5 max-h-[60vh] overflow-auto rounded-xl border border-neutral-100">
               <table className="min-w-full text-left text-sm">
-                <thead className="text-neutral-500">
+                <thead className="sticky top-0 z-10 bg-white text-neutral-500 shadow-[0_1px_0_0_rgba(0,0,0,0.06)]">
                   <tr className="border-b border-neutral-100">
+                    <th className="w-10 px-3 py-3">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all visible orders"
+                        checked={allVisibleSelected}
+                        onChange={toggleSelectAll}
+                        className="h-4 w-4 cursor-pointer rounded border-neutral-300 accent-[#4B0A6B]"
+                      />
+                    </th>
                     <th className="px-3 py-3 font-medium">Product</th>
                     <th className="px-3 py-3 font-medium">Date</th>
                     <th className="px-3 py-3 font-medium">Customer</th>
@@ -297,8 +356,21 @@ export default function OrdersPage() {
                 <tbody>
                   {rows.map((o) => {
                     const first = o.items[0];
+                    const checked = selectedIds.has(o.id);
                     return (
-                      <tr key={o.id} className="border-b border-neutral-100 last:border-0">
+                      <tr
+                        key={o.id}
+                        className={`border-b border-neutral-100 last:border-0 ${checked ? "bg-[#F3E6F6]/30" : ""}`}
+                      >
+                        <td className="w-10 px-3 py-3">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select order ${o.invoiceNumber || o.id}`}
+                            checked={checked}
+                            onChange={() => toggleSelectOne(o.id)}
+                            className="h-4 w-4 cursor-pointer rounded border-neutral-300 accent-[#4B0A6B]"
+                          />
+                        </td>
                         <td className="px-3 py-3">
                           <div className="flex items-center gap-3">
                             <span className="relative h-10 w-10 overflow-hidden rounded-lg border border-neutral-200 bg-white">

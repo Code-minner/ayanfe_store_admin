@@ -437,7 +437,7 @@ export type AdminStaff = {
   active: boolean;
 };
 
-export type InviteStaffRole = "support" | "admin" | "super_admin";
+export type InviteStaffRole = "support" | "accountant" | "admin" | "super_admin";
 
 export async function apiGetCustomers(
   token: string,
@@ -505,9 +505,17 @@ export type AdminStats = {
   customersInChartYear?: number;
 };
 
-export async function apiGetStats(token: string, opts?: { year?: number }) {
-  const qs = opts?.year ? `?year=${encodeURIComponent(String(opts.year))}` : "";
-  const res = await fetch(`${API_URL}/admin/stats${qs}`, {
+export type StatsPeriod = "all" | "day" | "week" | "month";
+
+export async function apiGetStats(
+  token: string,
+  opts?: { year?: number; period?: StatsPeriod }
+) {
+  const qs = new URLSearchParams();
+  if (opts?.year) qs.set("year", String(opts.year));
+  if (opts?.period && opts.period !== "all") qs.set("period", opts.period);
+  const suffix = qs.toString() ? `?${qs}` : "";
+  const res = await fetch(`${API_URL}/admin/stats${suffix}`, {
     headers: authHeaders(token),
     cache: "no-store",
   });

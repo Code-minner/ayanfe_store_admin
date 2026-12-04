@@ -79,7 +79,7 @@ function conic(parts: { color: string; pct: number }[]) {
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export default function DashboardPage() {
-  const { user, token } = useAuth();
+  const { user, token, can } = useAuth();
   const name = user?.firstName || user?.name?.split(" ")[0] || "Admin";
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [chartYear, setChartYear] = useState(new Date().getFullYear());
@@ -179,7 +179,7 @@ export default function DashboardPage() {
             value={formatNaira(stats?.revenueConfirmed ?? 0)}
             hint={revenueMom.text}
             up={revenueMom.up}
-            href="/payments"
+            href={can("payments") ? "/payments" : undefined}
           />
         </div>
 

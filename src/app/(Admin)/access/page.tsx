@@ -135,7 +135,7 @@ export default function AccessPage() {
             <p className="mt-1 text-sm text-neutral-600">
               So Customer Care and Admins can see the difference without guessing.
             </p>
-            <div className="mt-5 grid gap-5 lg:grid-cols-3">
+            <div className="mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
               {STAFF_ROLES.map((r) => (
                 <AccessCard key={r} role={r} highlight={r === role} />
               ))}

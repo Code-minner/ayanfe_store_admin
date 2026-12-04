@@ -32,7 +32,11 @@ function shippingLabel(method?: string) {
 
 export default function OrderDetailsPage() {
   const params = useParams<{ id: string }>();
-  const { token } = useAuth();
+  const { token, can } = useAuth();
+  const canApprovePayments = can("payments");
+  const statusActions = canApprovePayments
+    ? STATUS_ACTIONS
+    : STATUS_ACTIONS.filter((s) => s.value !== "paid" && s.value !== "failed");
   const [order, setOrder] = useState<AdminOrder | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -128,7 +132,7 @@ export default function OrderDetailsPage() {
               </button>
               {menuOpen && (
                 <div className="absolute right-0 z-10 mt-1 w-48 rounded-xl border border-neutral-200 bg-white py-2 shadow-lg">
-                  {STATUS_ACTIONS.map((s) => (
+                  {statusActions.map((s) => (
                     <button
                       key={s.value}
                       type="button"

@@ -35,6 +35,7 @@ function staffRoleKey(a: AdminStaff): StaffRole | null {
   const lower = a.role.toLowerCase().replace(/\s+/g, "_");
   if (STAFF_ROLES.includes(lower as StaffRole)) return lower as StaffRole;
   if (a.role === "Customer Care") return "support";
+  if (a.role === "Accountant") return "accountant";
   if (a.role === "Admin") return "admin";
   if (a.role === "Super Admin") return "super_admin";
   return null;
@@ -171,6 +172,7 @@ export default function AdminsPage() {
 
   const inviteOptions: { value: InviteStaffRole; label: string }[] = [
     { value: "support", label: "Customer Care" },
+    { value: "accountant", label: "Accountant" },
     { value: "admin", label: "Admin" },
     ...(role === "super_admin"
       ? [{ value: "super_admin" as const, label: "Super Admin" }]
@@ -186,7 +188,7 @@ export default function AdminsPage() {
   const canDelete = (a: AdminStaff) => {
     if (!canActOn(a)) return false;
     const key = staffRoleKey(a);
-    return key === "support" || key === "admin";
+    return key === "support" || key === "accountant" || key === "admin";
   };
 
   return (
@@ -367,7 +369,7 @@ export default function AdminsPage() {
                 </Link>{" "}
                 to see what their own account can do.
               </p>
-              <div className="grid gap-4 lg:grid-cols-3">
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                 {STAFF_ROLES.map((r) => {
                   const allowed = new Set(permissionsFor(r));
                   return (

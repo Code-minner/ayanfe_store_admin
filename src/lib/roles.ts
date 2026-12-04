@@ -1,6 +1,6 @@
-export type StaffRole = "support" | "admin" | "super_admin";
+export type StaffRole = "support" | "accountant" | "admin" | "super_admin";
 
-export const STAFF_ROLES: StaffRole[] = ["support", "admin", "super_admin"];
+export const STAFF_ROLES: StaffRole[] = ["support", "accountant", "admin", "super_admin"];
 
 export function isStaffRole(role: string | undefined | null): role is StaffRole {
   return Boolean(role && STAFF_ROLES.includes(role as StaffRole));
@@ -10,6 +10,8 @@ export function roleLabel(role: string): string {
   switch (role) {
     case "support":
       return "Customer Care";
+    case "accountant":
+      return "Accountant";
     case "admin":
       return "Admin";
     case "super_admin":
@@ -22,11 +24,13 @@ export function roleLabel(role: string): string {
 export function roleBlurb(role: string): string {
   switch (role) {
     case "support":
-      return "Handles customers, orders, and payment follow-up. Can add and update products, including image uploads. Cannot change settings or staff.";
+      return "Handles customers and order follow-up. Can add and update products, including image uploads. Cannot view or approve payments, or change settings or staff.";
+    case "accountant":
+      return "Reviews payment records, views revenue totals, verifies bank transfer receipts, and approves or rejects payments.";
     case "admin":
-      return "Runs day-to-day store ops: products, orders, customers, payments, and invites staff (not Super Admin).";
+      return "Runs day-to-day store ops: products, orders, customers, store settings, and invites staff (not Super Admin). Cannot view or approve payments.";
     case "super_admin":
-      return "Full access. Can manage payment switches, invite any role, and suspend or delete Admin / Customer Care.";
+      return "Full access. Can approve payments, manage payment switches, invite any role, and suspend or delete staff.";
     default:
       return "";
   }
@@ -109,15 +113,14 @@ export const PERMISSION_META: {
 ];
 
 const PERMS: Record<StaffRole, StaffPermission[]> = {
-  support: ["customers", "orders", "payments", "products"],
+  support: ["customers", "orders", "products"],
+  accountant: ["orders", "payments", "payment_totals"],
   admin: [
     "dashboard",
     "customers",
     "admins",
     "products",
     "orders",
-    "payments",
-    "payment_totals",
     "settings",
     "invite_staff",
   ],
@@ -148,6 +151,7 @@ export function can(role: string | undefined | null, permission: StaffPermission
 /** First page a staff user should land on after login. */
 export function homePathForRole(role: string | undefined | null): string {
   if (can(role, "dashboard")) return "/dashboard";
+  if (can(role, "payments")) return "/payments";
   if (can(role, "orders")) return "/orders";
   return "/login";
 }

@@ -14,8 +14,43 @@ import {
   apiUpdateOrderStatus,
   type AdminOrder,
   type AdminStats,
+  type StatsPeriod,
 } from "@/lib/api";
-import { formatDate, formatMomChange, formatNaira } from "@/lib/format";
+import { formatDate, formatNaira } from "@/lib/format";
+
+const PERIOD_FILTERS: { key: StatsPeriod; label: string; compareLabel: string }[] = [
+  { key: "all", label: "All time", compareLabel: "vs last month" },
+  { key: "day", label: "Today", compareLabel: "vs yesterday" },
+  { key: "week", label: "This week", compareLabel: "vs last week" },
+  { key: "month", label: "This month", compareLabel: "vs last month" },
+];
+
+function periodStartDate(period: StatsPeriod, ref = new Date()): Date | null {
+  if (period === "all") return null;
+  if (period === "day") {
+    return new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
+  }
+  if (period === "week") {
+    const day = ref.getDay();
+    const diffToMon = (day + 6) % 7;
+    return new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - diffToMon);
+  }
+  return new Date(ref.getFullYear(), ref.getMonth(), 1);
+}
+
+function formatPeriodChange(
+  pct: number | null | undefined,
+  compareLabel: string
+): { text: string; up: boolean | null } {
+  if (pct === null || pct === undefined) {
+    return { text: `No prior period data`, up: null };
+  }
+  if (pct === 0) return { text: `0% ${compareLabel}`, up: null };
+  return {
+    text: `${pct > 0 ? "↑" : "↓"} ${Math.abs(pct)}% ${compareLabel}`,
+    up: pct > 0,
+  };
+}
 
 const TABS = [
   { key: "all", label: "All" },
@@ -31,7 +66,7 @@ const METHOD_FILTERS = [
   { key: "bank_transfer", label: "Bank transfer" },
 ] as const;
 
-const PAID_STATUSES = new Set(["paid", "processing", "shipped"]);
+const PAID_STATUSES = new Set(["paid", "processing", "shipped", "completed"]);
 
 function methodLabel(method: string) {
   return method.replace(/_/g, " ");
@@ -69,6 +104,7 @@ export default function PaymentsPage() {
   const { token, can } = useAuth();
   const showTotals = can("payment_totals");
   const [tab, setTab] = useState("all");
+  const [period, setPeriod] = useState<StatsPeriod>("all");
   const [method, setMethod] = useState<(typeof METHOD_FILTERS)[number]["key"]>("all");
   const [q, setQ] = useState("");
   const [orders, setOrders] = useState<AdminOrder[]>([]);
@@ -89,7 +125,7 @@ export default function PaymentsPage() {
       try {
         const [ordersRes, statsRes] = await Promise.all([
           apiGetOrders(token),
-          showTotals ? apiGetStats(token).catch(() => null) : Promise.resolve(null),
+          showTotals ? apiGetStats(token, { period }).catch(() => null) : Promise.resolve(null),
         ]);
         if (cancelled) return;
         setOrders(ordersRes.orders || []);
@@ -107,10 +143,15 @@ export default function PaymentsPage() {
     return () => {
       cancelled = true;
     };
-  }, [token, showTotals]);
+  }, [token, showTotals, period]);
 
   const rows = useMemo(() => {
     let list = orders;
+    const start = periodStartDate(period);
+    if (start) {
+      const startMs = start.getTime();
+      list = list.filter((o) => new Date(o.createdAt).getTime() >= startMs);
+    }
     if (method !== "all") list = list.filter((o) => o.paymentMethod === method);
     if (tab === "paid") list = list.filter((o) => PAID_STATUSES.has(o.status));
     else if (tab !== "all") list = list.filter((o) => o.status === tab);
@@ -121,15 +162,18 @@ export default function PaymentsPage() {
           o.email.toLowerCase().includes(needle) ||
           o.id.toLowerCase().includes(needle) ||
           (o.invoiceNumber || "").toLowerCase().includes(needle) ||
-          (o.shipping?.fullName || "").toLowerCase().includes(needle)
+          (o.shipping?.fullName || "").toLowerCase().includes(needle) ||
+          (o.customerName || "").toLowerCase().includes(needle)
       );
     }
     return list;
-  }, [orders, tab, method, q]);
+  }, [orders, period, tab, method, q]);
 
-  const confirmed = formatMomChange(stats?.revenueConfirmedChangePct);
-  const inflow = formatMomChange(stats?.revenueInflowChangePct);
-  const pending = formatMomChange(stats?.revenuePendingChangePct);
+  const compareLabel =
+    PERIOD_FILTERS.find((p) => p.key === period)?.compareLabel ?? "vs last month";
+  const confirmed = formatPeriodChange(stats?.revenueConfirmedChangePct, compareLabel);
+  const inflow = formatPeriodChange(stats?.revenueInflowChangePct, compareLabel);
+  const pending = formatPeriodChange(stats?.revenuePendingChangePct, compareLabel);
 
   const setStatus = async (order: AdminOrder, status: string) => {
     if (!token) return;
@@ -141,7 +185,7 @@ export default function PaymentsPage() {
       setOrders((prev) => prev.map((o) => (o.id === order.id ? data.order : o)));
       if (detail?.id === order.id) setDetail(data.order);
       if (showTotals && token) {
-        const refreshed = await apiGetStats(token).catch(() => null);
+        const refreshed = await apiGetStats(token, { period }).catch(() => null);
         if (refreshed) setStats(refreshed.stats);
       }
     } catch (err) {
@@ -157,14 +201,32 @@ export default function PaymentsPage() {
       <AdminMain className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-semibold">Payments</h1>
-          <button
-            type="button"
-            onClick={() => downloadCsv(rows)}
-            disabled={rows.length === 0}
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
-          >
-            Download CSV
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl border border-neutral-200 bg-white p-1 shadow-sm">
+              {PERIOD_FILTERS.map((p) => (
+                <button
+                  key={p.key}
+                  type="button"
+                  onClick={() => setPeriod(p.key)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    period === p.key
+                      ? "bg-[#4B0A6B] text-white"
+                      : "text-neutral-600 hover:text-neutral-900"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => downloadCsv(rows)}
+              disabled={rows.length === 0}
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              Download CSV
+            </button>
+          </div>
         </div>
 
         {showTotals ? (
@@ -276,9 +338,9 @@ export default function PaymentsPage() {
 
           {error ? <p className="mt-4 text-sm text-red-600">{error}</p> : null}
 
-          <div className="mt-5 overflow-x-auto">
+          <div className="mt-5 max-h-[60vh] overflow-auto rounded-xl border border-neutral-100">
             <table className="min-w-full text-left text-sm">
-              <thead className="text-neutral-500">
+              <thead className="sticky top-0 z-10 bg-white text-neutral-500 shadow-[0_1px_0_0_rgba(0,0,0,0.06)]">
                 <tr className="border-b border-neutral-100">
                   <th className="px-3 py-3 font-medium">Payee</th>
                   <th className="px-3 py-3 font-medium">Date</th>
