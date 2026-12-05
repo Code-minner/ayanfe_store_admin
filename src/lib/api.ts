@@ -71,15 +71,21 @@ export async function apiUploadAvatar(token: string, file: File) {
   return data as { user: AdminUser };
 }
 
-export async function apiGetOrders(token: string, status?: string) {
-  const q = status && status !== "all" ? `?status=${encodeURIComponent(status)}` : "";
-  const res = await fetch(`${API_URL}/orders${q}`, {
+export async function apiGetOrders(
+  token: string,
+  status?: string,
+  opts?: { limit?: number }
+) {
+  const qs = new URLSearchParams();
+  if (status && status !== "all") qs.set("status", status);
+  qs.set("limit", String(opts?.limit ?? 5000));
+  const res = await fetch(`${API_URL}/orders?${qs.toString()}`, {
     headers: authHeaders(token),
     cache: "no-store",
   });
   const data = await parseJson(res);
   if (!res.ok) throw new Error(data.message || "Could not load orders");
-  return data as { orders: AdminOrder[] };
+  return data as { orders: AdminOrder[]; totalReturned?: number };
 }
 
 export async function apiGetOrder(token: string, id: string) {

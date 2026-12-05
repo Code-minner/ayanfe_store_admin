@@ -14,11 +14,12 @@ import { formatDate, formatNaira } from "@/lib/format";
 
 const TABS = [
   { key: "all", label: "All" },
-  { key: "pending_verification", label: "Pending" },
+  // Includes Paystack "pending" + bank-transfer "pending_verification"
+  { key: "pending,pending_verification", label: "Pending" },
   { key: "on_hold", label: "On hold" },
-  { key: "completed", label: "Completed" },
+  { key: "paid,processing,completed", label: "Completed" },
   { key: "shipped", label: "Shipped" },
-  { key: "cancelled", label: "Cancelled" },
+  { key: "cancelled,failed", label: "Cancelled" },
 ];
 
 function toDateInputValue(d: Date) {
