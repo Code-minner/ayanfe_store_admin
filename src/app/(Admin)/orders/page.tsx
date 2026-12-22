@@ -10,7 +10,7 @@ import StatusPill from "@/components/ui/StatusPill";
 import { useAuth } from "@/context/AuthContext";
 import PrintPreviewModal from "@/components/admin/PrintPreviewModal";
 import { apiFetchPrintOrders, apiGetOrders, apiGetStats, type AdminOrder, type AdminStats } from "@/lib/api";
-import { formatDate, formatNaira } from "@/lib/format";
+import { formatDate, formatNaira, formatPaymentApprovedAt } from "@/lib/format";
 
 const TABS = [
   { key: "all", label: "All" },
@@ -347,6 +347,7 @@ export default function OrdersPage() {
                     </th>
                     <th className="px-3 py-3 font-medium">Product</th>
                     <th className="px-3 py-3 font-medium">Date</th>
+                    <th className="px-3 py-3 font-medium">Payment approved</th>
                     <th className="px-3 py-3 font-medium">Customer</th>
                     <th className="px-3 py-3 font-medium">Delivery</th>
                     <th className="px-3 py-3 font-medium">Price</th>
@@ -384,6 +385,9 @@ export default function OrdersPage() {
                           </div>
                         </td>
                         <td className="px-3 py-3 text-neutral-600">{formatDate(o.createdAt)}</td>
+                        <td className="px-3 py-3 text-neutral-600">
+                          {formatPaymentApprovedAt(o.paidAt, o.status)}
+                        </td>
                         <td className="px-3 py-3 font-medium text-neutral-900">
                           {customerNameFor(o)}
                         </td>

@@ -32,6 +32,30 @@ export function formatDate(value: string | Date) {
   });
 }
 
+export function formatDateTime(value: string | Date) {
+  const d = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(d.getTime())) return "-";
+  return d.toLocaleString("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+const PAYMENT_APPROVED_STATUSES = new Set(["paid", "processing", "shipped", "completed"]);
+
+/** Date and time of payment approval for admin order views. */
+export function formatPaymentApprovedAt(
+  paidAt?: string | null,
+  status?: string
+) {
+  if (paidAt) return formatDateTime(paidAt);
+  if (status && PAYMENT_APPROVED_STATUSES.has(status)) return "Not recorded";
+  return "-";
+}
+
 /** Month-over-month change label from API `pctChange` (null = no prior month baseline). */
 export function formatMomChange(pct: number | null | undefined): {
   text: string;

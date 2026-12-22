@@ -314,6 +314,8 @@ export type AdminOrder = {
   } | null;
   invoiceNumber?: string | null;
   waybillNumber?: string | null;
+  /** When payment was approved. Null if not yet approved or recorded before this field existed. */
+  paidAt?: string | null;
   createdAt: string;
 };
 

@@ -9,7 +9,7 @@ import AdminMain from "@/components/admin/AdminMain";
 import StatusPill from "@/components/ui/StatusPill";
 import { useAuth } from "@/context/AuthContext";
 import { apiGetCustomer, type AdminCustomer, type AdminOrder } from "@/lib/api";
-import { formatDate, formatNaira } from "@/lib/format";
+import { formatDate, formatNaira, formatPaymentApprovedAt } from "@/lib/format";
 
 export default function CustomerProfilePage() {
   const { token } = useAuth();
@@ -112,6 +112,7 @@ export default function CustomerProfilePage() {
                       <tr className="border-b border-neutral-100">
                         <th className="px-3 py-2 font-medium">Invoice</th>
                         <th className="px-3 py-2 font-medium">Date</th>
+                        <th className="px-3 py-2 font-medium">Payment approved</th>
                         <th className="px-3 py-2 font-medium">Payment</th>
                         <th className="px-3 py-2 font-medium">Total</th>
                         <th className="px-3 py-2 font-medium">Status</th>
@@ -129,6 +130,9 @@ export default function CustomerProfilePage() {
                             </Link>
                           </td>
                           <td className="px-3 py-3 text-neutral-600">{formatDate(o.createdAt)}</td>
+                          <td className="px-3 py-3 text-neutral-600">
+                            {formatPaymentApprovedAt(o.paidAt, o.status)}
+                          </td>
                           <td className="px-3 py-3 text-neutral-600">
                             {o.paymentMethod.replace("_", " ")}
                           </td>

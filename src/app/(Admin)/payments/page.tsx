@@ -16,7 +16,7 @@ import {
   type AdminStats,
   type StatsPeriod,
 } from "@/lib/api";
-import { formatDate, formatNaira } from "@/lib/format";
+import { formatDate, formatNaira, formatPaymentApprovedAt } from "@/lib/format";
 
 const PERIOD_FILTERS: { key: StatsPeriod; label: string; compareLabel: string }[] = [
   { key: "all", label: "All time", compareLabel: "vs last month" },
@@ -73,7 +73,7 @@ function methodLabel(method: string) {
 }
 
 function downloadCsv(rows: AdminOrder[]) {
-  const header = ["id", "email", "name", "date", "method", "status", "total", "invoice"];
+  const header = ["id", "email", "name", "date", "approvedAt", "method", "status", "total", "invoice"];
   const lines = [
     header.join(","),
     ...rows.map((o) =>
@@ -82,6 +82,7 @@ function downloadCsv(rows: AdminOrder[]) {
         o.email,
         o.shipping?.fullName || "",
         o.createdAt,
+        o.paidAt || "",
         o.paymentMethod,
         o.status,
         o.total,
@@ -344,6 +345,7 @@ export default function PaymentsPage() {
                 <tr className="border-b border-neutral-100">
                   <th className="px-3 py-3 font-medium">Payee</th>
                   <th className="px-3 py-3 font-medium">Date</th>
+                  <th className="px-3 py-3 font-medium">Payment approved</th>
                   <th className="px-3 py-3 font-medium">Method</th>
                   <th className="px-3 py-3 font-medium">Reference</th>
                   <th className="px-3 py-3 font-medium">Amount</th>
@@ -368,6 +370,9 @@ export default function PaymentsPage() {
                       </div>
                     </td>
                     <td className="px-3 py-3 text-neutral-600">{formatDate(o.createdAt)}</td>
+                    <td className="px-3 py-3 text-neutral-600">
+                      {formatPaymentApprovedAt(o.paidAt, o.status)}
+                    </td>
                     <td className="px-3 py-3 capitalize text-neutral-600">
                       {methodLabel(o.paymentMethod)}
                     </td>
@@ -447,6 +452,10 @@ export default function PaymentsPage() {
               <p className="mt-2">
                 <span className="text-neutral-500">Date:</span>{" "}
                 <strong>{formatDate(detail.createdAt)}</strong>
+              </p>
+              <p className="mt-2">
+                <span className="text-neutral-500">Payment approved:</span>{" "}
+                <strong>{formatPaymentApprovedAt(detail.paidAt, detail.status)}</strong>
               </p>
               <p className="mt-2">
                 <span className="text-neutral-500">Method:</span>{" "}

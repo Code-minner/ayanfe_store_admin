@@ -10,7 +10,7 @@ import PrintPreviewModal from "@/components/admin/PrintPreviewModal";
 import Modal from "@/components/ui/Modal";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetchPrintOrders, apiGetOrder, apiUpdateOrderStatus, type AdminOrder } from "@/lib/api";
-import { colorDisplayName, formatDate, formatNaira } from "@/lib/format";
+import { colorDisplayName, formatDate, formatNaira, formatPaymentApprovedAt } from "@/lib/format";
 
 const STATUS_ACTIONS = [
   { value: "on_hold", label: "On hold" },
@@ -110,7 +110,10 @@ export default function OrderDetailsPage() {
             <h1 className="text-2xl font-semibold text-neutral-900">
               #{order.invoiceNumber || order.id.slice(-7)}
             </h1>
-            <p className="mt-1 text-sm text-neutral-500">{formatDate(order.createdAt)}</p>
+            <p className="mt-1 text-sm text-neutral-500">Placed {formatDate(order.createdAt)}</p>
+            <p className="mt-1 text-sm text-neutral-500">
+              Payment approved: {formatPaymentApprovedAt(order.paidAt, order.status)}
+            </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button
@@ -158,10 +161,14 @@ export default function OrderDetailsPage() {
             </div>
             <StatusPill status={order.status} />
           </div>
-          <div className="mt-5 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-5 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-5">
             <div>
               <p className="text-neutral-500">Payment</p>
               <p className="mt-1 font-medium capitalize">{order.paymentMethod.replace(/_/g, " ")}</p>
+            </div>
+            <div>
+              <p className="text-neutral-500">Payment approved</p>
+              <p className="mt-1 font-medium">{formatPaymentApprovedAt(order.paidAt, order.status)}</p>
             </div>
             <div>
               <p className="text-neutral-500">Delivery</p>
